@@ -1,0 +1,1143 @@
+name: Build OFFLINE AI APK (LiteRT-LM + Wikipedia article images)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.13
+
+      - name: Proje dosyalarini olustur
+        run: |
+          mkdir -p offlineai/app/src/main/java/com/offlineai/chat
+          mkdir -p offlineai/app/src/main/res/values
+          mkdir -p offlineai/app/src/main/res/drawable
+          mkdir -p offlineai/app/src/main/res/mipmap-anydpi-v26
+          cd offlineai
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "OfflineAI"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.11.1" apply false
+              id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.2.20" apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.offlineai.chat"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.offlineai.chat"
+                  minSdk = 26
+                  targetSdk = 35
+                  versionCode = 5
+                  versionName = "1.4-zim"
+                  ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              buildFeatures { compose = true }
+              packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+          }
+
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.activity:activity-compose:1.9.2")
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+              implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+              implementation("io.coil-kt:coil-compose:2.7.0")
+              implementation("org.kiwix:libkiwix:2.6.0")
+              implementation("org.jsoup:jsoup:1.18.3")
+              implementation("androidx.work:work-runtime-ktx:2.10.1")
+          }
+          EOF
+
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_bg">#0B1020</color>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_fg.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:pathData="M54,20 L76,32 L84,54 L76,76 L54,88 L32,76 L24,54 L32,32 Z"
+                  android:strokeColor="#45B8FF" android:strokeWidth="2.5" android:fillColor="#00101F" />
+              <path android:pathData="M54,20 L54,54 L76,32 M54,54 L84,54 M54,54 L76,76 M54,54 L54,88 M54,54 L32,76 M54,54 L24,54 M54,54 L32,32"
+                  android:strokeColor="#BFEAFF" android:strokeWidth="2" android:strokeLineCap="round" />
+              <path android:pathData="M54,20 A34,34 0 0,1 84,54 A34,34 0 0,1 54,88 A34,34 0 0,1 24,54 A34,34 0 0,1 54,20"
+                  android:strokeColor="#45B8FF" android:strokeWidth="1.5" android:fillColor="#00000000" />
+              <path android:pathData="M54,46 A8,8 0 1,1 54,62 A8,8 0 1,1 54,46" android:fillColor="#EAF8FF" />
+              <path android:pathData="M54,16 A4,4 0 1,1 54,24 A4,4 0 1,1 54,16 M80,28 A4,4 0 1,1 80,36 A4,4 0 1,1 80,28 M80,72 A4,4 0 1,1 80,80 A4,4 0 1,1 80,72 M54,84 A4,4 0 1,1 54,92 A4,4 0 1,1 54,84 M28,72 A4,4 0 1,1 28,80 A4,4 0 1,1 28,72 M28,28 A4,4 0 1,1 28,36 A4,4 0 1,1 28,28"
+                  android:fillColor="#EAF8FF" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_bg" />
+              <foreground android:drawable="@drawable/ic_fg" />
+          </adaptive-icon>
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <application
+                  android:label="OFFLINE AI"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:largeHeap="true"
+                  android:theme="@android:style/Theme.Material.NoActionBar">
+                  <uses-native-library android:name="libOpenCL.so" android:required="false" />
+                  <uses-native-library android:name="libvndksupport.so" android:required="false" />
+                  <activity android:name=".MainActivity" android:exported="true"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/offlineai/chat/MainActivity.kt <<'EOF'
+          package com.offlineai.chat
+
+          import android.content.Context
+          import android.content.Intent
+          import android.net.ConnectivityManager
+          import android.net.NetworkCapabilities
+          import android.net.Uri
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.compose.setContent
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.animation.core.LinearEasing
+          import androidx.compose.animation.core.animateFloat
+          import androidx.compose.animation.core.infiniteRepeatable
+          import androidx.compose.animation.core.rememberInfiniteTransition
+          import androidx.compose.animation.core.tween
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.lazy.rememberLazyListState
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.geometry.Size
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.StrokeCap
+          import androidx.compose.ui.graphics.drawscope.Stroke
+          import androidx.compose.ui.graphics.drawscope.rotate
+          import androidx.compose.ui.layout.ContentScale
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.Dp
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import com.google.ai.edge.litertlm.Backend
+          import com.google.ai.edge.litertlm.Content
+          import com.google.ai.edge.litertlm.Contents
+          import coil.compose.AsyncImage
+          import com.google.ai.edge.litertlm.Conversation
+          import com.google.ai.edge.litertlm.ConversationConfig
+          import com.google.ai.edge.litertlm.Engine as LiteRtEngine
+          import com.google.ai.edge.litertlm.EngineConfig
+          import com.google.ai.edge.litertlm.SamplerConfig
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.delay
+          import kotlinx.coroutines.launch
+          import kotlinx.coroutines.withContext
+          import androidx.work.Constraints
+          import androidx.work.CoroutineWorker
+          import androidx.work.ExistingPeriodicWorkPolicy
+          import androidx.work.NetworkType
+          import androidx.work.PeriodicWorkRequestBuilder
+          import androidx.work.WorkManager
+          import androidx.work.WorkerParameters
+          import org.json.JSONObject
+          import java.io.File
+          import android.os.ParcelFileDescriptor
+          import org.kiwix.libzim.Archive
+          import org.kiwix.libzim.Searcher
+          import org.kiwix.libzim.Query
+          import org.jsoup.Jsoup
+          import java.net.URLDecoder
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.net.URLEncoder
+          import java.util.Locale
+
+          const val OFFLINE_SYS = "Sen OFFLINE AI adlı bağımsız bir yapay zekâ asistanısın. Başka bir karakteri taklit etme. Her zaman kullanıcının dilinde, açık, doğru ve doğal cevap ver. Sana sağlanan çevrimdışı ansiklopedi alıntılarını kaynak olarak kullan; alıntıların desteklemediği ayrıntıları uydurma. Bilgi yetersizse bunu açıkça belirt. Gerektiğinde kısa başlıklar ve maddeler kullan. "
+
+          class Msg(val user: Boolean, text: String) {
+              var text by mutableStateOf(text)
+              var imagePath by mutableStateOf<String?>(null)
+              var sourceTitle by mutableStateOf("")
+          }
+
+          object ZimWiki {
+              @Volatile private var archive: Archive? = null
+              @Volatile private var searcher: Searcher? = null
+              @Volatile private var descriptor: ParcelFileDescriptor? = null
+              @Volatile var displayName: String = ""
+                  private set
+
+              @Synchronized fun open(ctx: Context, uri: Uri, name: String): String {
+                  close()
+                  val pfd = ctx.contentResolver.openFileDescriptor(uri, "r")
+                      ?: throw IllegalStateException("ZIM dosyası açılamadı")
+                  try {
+                      val a = Archive(pfd.fileDescriptor)
+                      if (a.getArticleCount() <= 0) throw IllegalStateException("ZIM içinde makale bulunamadı")
+                      descriptor = pfd
+                      archive = a
+                      searcher = if (a.hasFulltextIndex()) Searcher(a) else null
+                      displayName = name
+                      ctx.getSharedPreferences("p", Context.MODE_PRIVATE).edit()
+                          .putString("zim_uri", uri.toString()).putString("zim_name", name).apply()
+                      return "ZIM yüklendi: $name · ${a.getArticleCount()} makale · ${a.getMediaCount()} medya"
+                  } catch (e: Throwable) {
+                      try { pfd.close() } catch (_: Throwable) {}
+                      throw e
+                  }
+              }
+
+              @Synchronized fun restore(ctx: Context): String {
+                  val prefs = ctx.getSharedPreferences("p", Context.MODE_PRIVATE)
+                  val raw = prefs.getString("zim_uri", null) ?: return "ZIM arşivi seçilmedi."
+                  return try {
+                      open(ctx, Uri.parse(raw), prefs.getString("zim_name", "Wikipedia.zim") ?: "Wikipedia.zim")
+                  } catch (e: Throwable) {
+                      "ZIM açılamadı: ${e.message ?: "Dosyaya erişilemiyor"}. Ayarlardan yeniden seç."
+                  }
+              }
+
+              @Synchronized fun close() {
+                  try { searcher?.dispose() } catch (_: Throwable) {}
+                  try { archive?.dispose() } catch (_: Throwable) {}
+                  try { descriptor?.close() } catch (_: Throwable) {}
+                  searcher = null; archive = null; descriptor = null
+              }
+
+              fun articleCount(): Int = try { archive?.getArticleCount() ?: 0 } catch (_: Throwable) { 0 }
+
+              @Synchronized fun retrieve(q: String): Pair<String, Pair<ByteArray, String>?> {
+                  val a = archive ?: return Pair("", null)
+                  val sr = searcher ?: return Pair("", null)
+                  val results = try { sr.search(Query(q)).getResults(0, 5) } catch (_: Throwable) { return Pair("", null) }
+                  val out = StringBuilder()
+                  var image: Pair<ByteArray, String>? = null
+                  var used = 0
+                  while (results.hasNext() && used < 4) {
+                      val entry = try { results.next() } catch (_: Throwable) { break }
+                      val title = try { entry.getTitle() ?: "Wikipedia" } catch (_: Throwable) { "Wikipedia" }
+                      val item = try { entry.getItem(true) } catch (_: Throwable) { continue }
+                      val mime = try { item.getMimetype() ?: "" } catch (_: Throwable) { "" }
+                      if (!mime.contains("html", true) && !mime.contains("xhtml", true)) continue
+                      val bytes = try { item.getData().getData() } catch (_: Throwable) { continue }
+                      val html = try { String(bytes, Charsets.UTF_8) } catch (_: Throwable) { continue }
+                      val doc = Jsoup.parse(html)
+                      doc.select("script,style,noscript,nav,header,footer").remove()
+                      val text = doc.body().text().take(9000)
+                      if (text.isNotBlank()) {
+                          out.append("[Kaynak: ").append(title).append("]\n")
+                              .append(text).append("\n\n")
+                          used++
+                      }
+                      if (image == null) {
+                          val src = doc.selectFirst("img[src],img[data-src]")?.let { it.attr("src").ifBlank { it.attr("data-src") } } ?: ""
+                          if (src.isNotBlank() && !src.startsWith("data:")) {
+                              val path = try { URLDecoder.decode(src.substringBefore('?').substringBefore('#').removePrefix("./").removePrefix("/"), "UTF-8") } catch (_: Throwable) { src }
+                              val candidates = listOf(path, "I/$path", "${entry.getPath().substringBeforeLast('/', "")}/$path")
+                              for (candidate in candidates.distinct()) {
+                                  try {
+                                      val media = a.getEntryByPath(candidate).getItem(true)
+                                      val mt = media.getMimetype() ?: ""
+                                      if (mt.startsWith("image/")) {
+                                          image = Pair(media.getData().getData(), title)
+                                          break
+                                      }
+                                  } catch (_: Throwable) {}
+                              }
+                          }
+                      }
+                  }
+                  return Pair(out.toString().take(26000), image)
+              }
+          }
+
+          object Wiki {
+              private const val UA = "OfflineAI/1.2 (Android)"
+
+              val PACK = listOf(
+                  "Osmanlı İmparatorluğu", "Fatih Sultan Mehmet", "İstanbul'un Fethi", "Kanuni Sultan Süleyman",
+                  "Mustafa Kemal Atatürk", "Türk Kurtuluş Savaşı", "Malazgirt Muharebesi", "Büyük Selçuklu Devleti",
+                  "Çanakkale Savaşı", "Yavuz Sultan Selim", "Birinci Dünya Savaşı", "İkinci Dünya Savaşı",
+                  "Roma İmparatorluğu", "Bizans İmparatorluğu", "Antik Mısır", "Antik Yunanistan",
+                  "Fransız Devrimi", "Soğuk Savaş", "I. Napolyon", "Büyük Hun İmparatorluğu",
+                  "Göktürk Kağanlığı", "Anadolu Selçuklu Devleti", "II. Abdülhamid", "Mimar Sinan",
+                  "Türkiye Cumhuriyeti", "Haçlı Seferleri", "Orta Çağ", "Rönesans",
+                  "Sanayi Devrimi", "Osman Gazi", "Cengiz Han", "Timur"
+              )
+
+              fun dir(ctx: Context): File {
+                  val d = File(ctx.filesDir, "wiki")
+                  d.mkdirs()
+                  return d
+              }
+
+              fun count(ctx: Context): Int = dir(ctx).listFiles()?.count { it.isFile && it.extension == "txt" } ?: 0
+
+              fun online(ctx: Context): Boolean {
+                  return try {
+                      val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                      val n = cm.activeNetwork ?: return false
+                      val c = cm.getNetworkCapabilities(n) ?: return false
+                      c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                  } catch (e: Throwable) {
+                      false
+                  }
+              }
+
+              fun onWifi(ctx: Context): Boolean {
+                  return try {
+                      val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                      val n = cm.activeNetwork ?: return false
+                      val c = cm.getNetworkCapabilities(n) ?: return false
+                      c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                  } catch (e: Throwable) { false }
+              }
+
+              private fun http(url: String): String {
+                  val c = URL(url).openConnection() as HttpURLConnection
+                  c.connectTimeout = 8000
+                  c.readTimeout = 15000
+                  c.setRequestProperty("User-Agent", UA)
+                  try {
+                      return c.inputStream.bufferedReader().use { it.readText() }
+                  } finally {
+                      c.disconnect()
+                  }
+              }
+
+              private fun fileFor(ctx: Context, title: String): File {
+                  val safe = title.replace(Regex("[^\\p{L}\\p{N}]+"), "_")
+                  return File(dir(ctx), safe + ".txt")
+              }
+
+              fun imageFile(ctx: Context, title: String): File {
+                  val d = File(ctx.filesDir, "wiki_images")
+                  d.mkdirs()
+                  val safe = title.replace(Regex("[^\\p{L}\\p{N}]+"), "_")
+                  return File(d, safe + ".jpg")
+              }
+
+              fun imageFor(ctx: Context, title: String): File? {
+                  val f = imageFile(ctx, title)
+                  return if (f.exists() && f.length() > 1024) f else null
+              }
+
+              fun findCachedImage(ctx: Context, query: String): Pair<File, String>? {
+                  val tokens = query.lowercase(Locale("tr", "TR"))
+                      .split(Regex("[^\\p{L}\\p{N}]+"))
+                      .filter { it.length >= 3 }
+                  val dir = File(ctx.filesDir, "wiki_images")
+                  val best = (dir.listFiles() ?: emptyArray())
+                      .filter { it.isFile && it.length() > 1024 }
+                      .map { file ->
+                          val title = file.nameWithoutExtension.replace("_", " ")
+                          val normalized = title.lowercase(Locale("tr", "TR"))
+                          file to (tokens.count { normalized.contains(it) })
+                      }
+                      .filter { it.second > 0 }
+                      .maxByOrNull { it.second }
+                  return best?.let { Pair(it.first, it.first.nameWithoutExtension.replace("_", " ")) }
+              }
+
+              fun fetch(ctx: Context, title: String): Boolean {
+                  val f = fileFor(ctx, title)
+                  val image = imageFile(ctx, title)
+                  val revisionFile = File(dir(ctx), f.nameWithoutExtension + ".rev")
+                  val url = "https://tr.wikipedia.org/w/api.php?action=query&prop=extracts%7Cpageimages%7Cinfo%7Crevisions&rvprop=ids&explaintext=1&piprop=thumbnail&pithumbsize=720&redirects=1&format=json&titles=" +
+                      URLEncoder.encode(title, "UTF-8")
+                  val pages = JSONObject(http(url)).getJSONObject("query").getJSONObject("pages")
+                  val key = pages.keys().next()
+                  val page = pages.getJSONObject(key)
+                  val actualTitle = page.optString("title", title)
+                  val articleText = page.optString("extract", "")
+                  val revision = page.optLong("lastrevid", 0L)
+                  val cachedRevision = revisionFile.takeIf { it.exists() }?.readText()?.toLongOrNull() ?: 0L
+                  if (revision > 0 && revision == cachedRevision && f.exists() &&
+                      image.exists() && image.length() > 1024) return false
+                  if (articleText.length >= 100) {
+                      f.writeText(actualTitle + "\n" + articleText.take(60000))
+                      if (revision > 0) revisionFile.writeText(revision.toString())
+                  }
+                  val thumb = page.optJSONObject("thumbnail")?.optString("source", "") ?: ""
+                  if (thumb.startsWith("https://") && (!image.exists() || image.length() <= 1024)) {
+                      try {
+                          val connection = URL(thumb).openConnection() as HttpURLConnection
+                          connection.connectTimeout = 10000
+                          connection.readTimeout = 15000
+                          connection.setRequestProperty("User-Agent", UA)
+                          connection.inputStream.use { input ->
+                              image.outputStream().use { output ->
+                                  val buffer = ByteArray(8192)
+                                  var total = 0
+                                  while (true) {
+                                      val count = input.read(buffer)
+                                      if (count < 0 || total >= 5 * 1024 * 1024) break
+                                      val allowed = minOf(count, 5 * 1024 * 1024 - total)
+                                      output.write(buffer, 0, allowed)
+                                      total += allowed
+                                  }
+                              }
+                          }
+                          connection.disconnect()
+                          if (image.length() < 1024) image.delete()
+                      } catch (_: Throwable) { image.delete() }
+                  }
+                  return articleText.length >= 100
+              }
+
+              fun syncRecentChanges(ctx: Context, limit: Int = 100): Int {
+                  if (!online(ctx)) return 0
+                  val prefs = ctx.getSharedPreferences("p", Context.MODE_PRIVATE)
+                  if (prefs.getBoolean("wifi_only", true) && !onWifi(ctx)) return 0
+
+                  var continuation = prefs.getString("wiki_rccontinue", null)
+                  val since = prefs.getString("wiki_rcsince", null)
+                      ?: java.time.Instant.now().minusSeconds(24 * 60 * 60L).toString()
+                  var saved = 0
+                  var latestTimestamp = since
+                  var pages = 0
+
+                  while (pages < 3) {
+                      val params = StringBuilder(
+                          "https://tr.wikipedia.org/w/api.php?action=query&list=recentchanges&rcnamespace=0&rctype=edit%7Cnew&rcprop=title%7Cids%7Ctimestamp&rcdir=newer&rclimit=" +
+                              limit.coerceIn(1, 100) + "&format=json"
+                      )
+                      if (continuation.isNullOrBlank()) {
+                          params.append("&rcstart=").append(URLEncoder.encode(since, "UTF-8"))
+                      } else {
+                          params.append("&rccontinue=").append(URLEncoder.encode(continuation, "UTF-8"))
+                      }
+
+                      val root = JSONObject(http(params.toString()))
+                      val changes = root.getJSONObject("query").getJSONArray("recentchanges")
+                      val seen = HashSet<String>()
+                      for (i in 0 until changes.length()) {
+                          val item = changes.getJSONObject(i)
+                          val title = item.optString("title", "")
+                          val stamp = item.optString("timestamp", "")
+                          if (stamp.isNotBlank() && stamp > latestTimestamp) latestTimestamp = stamp
+                          if (title.isBlank() || !seen.add(title)) continue
+                          try {
+                              if (fetch(ctx, title)) saved++
+                          } catch (_: Throwable) { }
+                      }
+
+                      val cont = root.optJSONObject("continue")
+                      continuation = cont?.optString("rccontinue")?.takeIf { it.isNotBlank() }
+                      if (continuation.isNullOrBlank()) {
+                          prefs.edit()
+                              .putString("wiki_rcsince", latestTimestamp)
+                              .remove("wiki_rccontinue")
+                              .apply()
+                          break
+                      } else {
+                          prefs.edit().putString("wiki_rccontinue", continuation).apply()
+                      }
+                      pages++
+                  }
+                  return saved
+              }
+
+              fun search(q: String, n: Int): List<String> {
+                  val url = "https://tr.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=" + n +
+                      "&srsearch=" + URLEncoder.encode(q, "UTF-8")
+                  val arr = JSONObject(http(url)).getJSONObject("query").getJSONArray("search")
+                  val out = ArrayList<String>()
+                  for (i in 0 until arr.length()) out.add(arr.getJSONObject(i).getString("title"))
+                  return out
+              }
+
+              fun retrieve(ctx: Context, q: String): String {
+                  val tr = Locale("tr", "TR")
+                  val words = q.lowercase(tr).split(Regex("[^\\p{L}\\p{N}]+"))
+                      .filter { it.length >= 3 }.map { it.take(5) }.distinct()
+                  if (words.isEmpty()) return ""
+                  val scored = ArrayList<Triple<Int, String, String>>()
+                  for (f in dir(ctx).listFiles() ?: emptyArray()) {
+                      val lines = try { f.readText().split("\n") } catch (e: Throwable) { continue }
+                      val title = lines.firstOrNull() ?: ""
+                      val tl = title.lowercase(tr)
+                      val tb = words.count { tl.contains(it) } * 3
+                      val sb = StringBuilder()
+                      val chunks = ArrayList<String>()
+                      for (line in lines.drop(1)) {
+                          if (line.isBlank()) continue
+                          sb.append(line).append(' ')
+                          if (sb.length > 600) {
+                              chunks.add(sb.toString())
+                              sb.setLength(0)
+                          }
+                      }
+                      if (sb.isNotEmpty()) chunks.add(sb.toString())
+                      for (c in chunks) {
+                          val cl = c.lowercase(tr)
+                          val s = words.count { cl.contains(it) } + tb
+                          if (s > 0) scored.add(Triple(s, title, c))
+                      }
+                  }
+                  val top = scored.sortedByDescending { it.first }.take(2).filter { it.first >= 2 }
+                  return top.joinToString("\n\n") { "[" + it.second + "] " + it.third.take(700) }
+              }
+          }
+
+          class Engine(private val ctx: Context) {
+              private var runtime: LiteRtEngine? = null
+              private var conversation: Conversation? = null
+
+              fun load(path: String, name: String) {
+                  close()
+                  require(path.endsWith(".litertlm", ignoreCase = true)) {
+                      "Bu sürüm LiteRT-LM .litertlm model dosyası bekliyor."
+                  }
+                  val config = EngineConfig(
+                      modelPath = path,
+                      backend = Backend.CPU(),
+                      visionBackend = Backend.CPU(),
+                      cacheDir = File(ctx.cacheDir, "litert-cache").absolutePath
+                  )
+                  val created = LiteRtEngine(config)
+                  created.initialize()
+                  runtime = created
+                  newSession()
+              }
+
+              fun newSession() {
+                  conversation?.close()
+                  val current = runtime ?: error("Önce model yüklenmeli")
+                  conversation = current.createConversation(
+                      ConversationConfig(
+                          systemInstruction = Contents.of(OFFLINE_SYS),
+                          samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.7)
+                      )
+                  )
+              }
+
+              suspend fun ask(
+                  text: String,
+                  onPartial: (String) -> Unit,
+                  onDone: () -> Unit,
+                  onError: (String) -> Unit
+              ) {
+                  val active = conversation ?: return onError("Model yüklü değil")
+                  try {
+                      active.sendMessageStream(Contents.of(Content.Text(text))).collect { message ->
+                          val chunk = message.text
+                          if (!chunk.isNullOrEmpty()) onPartial(chunk)
+                          if (message.finishReason != null) onDone()
+                      }
+                  } catch (e: Throwable) {
+                      onError("Model çalıştırma hatası: " + (e.message ?: e.toString()))
+                  }
+              }
+
+              fun close() {
+                  try { conversation?.close() } catch (_: Throwable) {}
+                  conversation = null
+                  try { runtime?.close() } catch (_: Throwable) {}
+                  runtime = null
+              }
+          }
+
+          class WikiSyncWorker(appContext: Context, params: WorkerParameters) :
+              CoroutineWorker(appContext, params) {
+              override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+                  try {
+                      if (!Wiki.online(applicationContext)) return@withContext Result.retry()
+                      Wiki.syncRecentChanges(applicationContext, 40)
+                      Result.success()
+                  } catch (_: Throwable) {
+                      Result.retry()
+                  }
+              }
+          }
+
+          object WikiSyncScheduler {
+              fun schedule(context: Context) {
+                  val constraints = Constraints.Builder()
+                      .setRequiredNetworkType(NetworkType.CONNECTED)
+                      .setRequiresBatteryNotLow(true)
+                      .build()
+                  val request = PeriodicWorkRequestBuilder<WikiSyncWorker>(15, java.util.concurrent.TimeUnit.MINUTES)
+                      .setConstraints(constraints)
+                      .build()
+                  WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                      "offline_ai_wikipedia_sync",
+                      ExistingPeriodicWorkPolicy.KEEP,
+                      request
+                  )
+              }
+          }
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  WikiSyncScheduler.schedule(applicationContext)
+                  setContent {
+                      MaterialTheme(colorScheme = darkColorScheme()) {
+                          ChatScreen()
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun Logo(dp: Dp, spinning: Boolean) {
+              // Neural Matrix: blue-white connected wireframe. Slow idle motion, faster while processing.
+              val transition = rememberInfiniteTransition(label = "neural-matrix")
+              val rotation by transition.animateFloat(
+                  initialValue = 0f,
+                  targetValue = 360f,
+                  animationSpec = infiniteRepeatable(
+                      tween(durationMillis = if (spinning) 2600 else 18000, easing = LinearEasing)
+                  ),
+                  label = "matrix-rotation"
+              )
+              val pulse by transition.animateFloat(
+                  initialValue = 0.82f,
+                  targetValue = 1.08f,
+                  animationSpec = infiniteRepeatable(
+                      tween(durationMillis = if (spinning) 520 else 2400, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                      repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+                  ),
+                  label = "matrix-pulse"
+              )
+              Canvas(Modifier.size(dp)) {
+                  val cx = size.width / 2f
+                  val cy = size.height / 2f
+                  val radius = size.minDimension * 0.39f
+                  val blue = Color(0xFF45B8FF)
+                  val ice = Color(0xFFEAF8FF)
+                  val softBlue = Color(0xFF8AD8FF)
+                  val points = ArrayList<Offset>()
+                  val rings = 3
+                  val nodesPerRing = 12
+                  for (ring in 0 until rings) {
+                      val rr = radius * (0.38f + ring * 0.29f) * pulse
+                      for (i in 0 until nodesPerRing) {
+                          val angle = Math.toRadians((i * 30.0 + rotation.toDouble() * (if (ring % 2 == 0) 1.0 else -0.72) + ring * 13.0))
+                          val wobble = 1f + 0.045f * kotlin.math.sin(Math.toRadians(rotation.toDouble() * 2.0 + i * 31.0 + ring * 47.0)).toFloat()
+                          points.add(Offset(cx + kotlin.math.cos(angle).toFloat() * rr * wobble, cy + kotlin.math.sin(angle).toFloat() * rr * wobble))
+                      }
+                  }
+                  // Interconnected rings and cross-links create a living neural mesh.
+                  for (ring in 0 until rings) {
+                      val base = ring * nodesPerRing
+                      for (i in 0 until nodesPerRing) {
+                          val a = points[base + i]
+                          val b = points[base + (i + 1) % nodesPerRing]
+                          drawLine(blue.copy(alpha = if (spinning) 0.72f else 0.42f), a, b, strokeWidth = size.minDimension * 0.009f)
+                          if (ring < rings - 1 && i % 2 == 0) {
+                              val c = points[(ring + 1) * nodesPerRing + (i + 3) % nodesPerRing]
+                              drawLine(softBlue.copy(alpha = 0.36f), a, c, strokeWidth = size.minDimension * 0.006f)
+                          }
+                      }
+                  }
+                  // Inner star network.
+                  val inner = points.filterIndexed { index, _ -> index % 3 == 0 }
+                  for (i in inner.indices) {
+                      drawLine(ice.copy(alpha = 0.23f), inner[i], inner[(i + 5) % inner.size], strokeWidth = size.minDimension * 0.005f)
+                  }
+                  // Nodes glow softly; selected nodes brighten while processing.
+                  points.forEachIndexed { index, point ->
+                      val outer = if (spinning && index % 3 == 0) 4.2f else 2.8f
+                      drawCircle(blue.copy(alpha = 0.18f), radius = outer * 2.2f, center = point)
+                      drawCircle(if (spinning && index % 3 == 0) ice else softBlue, radius = outer, center = point)
+                  }
+                  drawCircle(blue.copy(alpha = 0.12f), radius = radius * 0.25f * pulse, center = Offset(cx, cy))
+                  drawCircle(ice.copy(alpha = 0.88f), radius = radius * 0.075f * pulse, center = Offset(cx, cy))
+              }
+          }
+
+          @Composable
+          fun ChatScreen() {
+              val ctx = LocalContext.current
+              val scope = rememberCoroutineScope()
+              val prefs = remember { ctx.getSharedPreferences("p", Context.MODE_PRIVATE) }
+              val engine = remember { Engine(ctx.applicationContext) }
+
+              val msgs = remember { mutableStateListOf<Msg>() }
+              var input by remember { mutableStateOf("") }
+              var status by remember { mutableStateOf("Önce bir model seç.") }
+              var ready by remember { mutableStateOf(false) }
+              var busy by remember { mutableStateOf(false) }
+              var online by remember { mutableStateOf(false) }
+              var wikiCount by remember { mutableStateOf(Wiki.count(ctx)) }
+              var wifiOnly by remember { mutableStateOf(prefs.getBoolean("wifi_only", true)) }
+              var menu by remember { mutableStateOf(false) }
+              val listState = rememberLazyListState()
+              val modelFile = File(ctx.filesDir, "offline-model.litertlm")
+              var zimCount by remember { mutableStateOf(ZimWiki.articleCount()) }
+
+              fun idle(): String = if (ready) "Hazır" else "Önce bir model seç."
+
+              fun loadModel() {
+                  scope.launch {
+                      status = "Model yükleniyor... (biraz sürebilir)"
+                      ready = false
+                      try {
+                          withContext(Dispatchers.IO) {
+                              engine.load(modelFile.absolutePath, prefs.getString("name", "") ?: "")
+                          }
+                          ready = true
+                          status = "Hazır"
+                      } catch (e: Throwable) {
+                          status = "Yükleme hatası: " + (e.message ?: e.toString())
+                      }
+                  }
+              }
+
+              fun downloadPack() {
+                  scope.launch(Dispatchers.IO) {
+                      if (!Wiki.online(ctx)) {
+                          status = "İnternet yok, paket indirilemedi."
+                          return@launch
+                      }
+                      if (wifiOnly && !Wiki.onWifi(ctx)) {
+                          status = "Wi-Fi ile indirme açık. Paket için Wi-Fi ağına bağlan."
+                          return@launch
+                      }
+                      var i = 0
+                      for (ti in Wiki.PACK) {
+                          i++
+                          status = "Tarih paketi indiriliyor " + i + "/" + Wiki.PACK.size
+                          try { Wiki.fetch(ctx, ti) } catch (_: Throwable) {}
+                          wikiCount = Wiki.count(ctx)
+                      }
+                      prefs.edit().putBoolean("pack", true).apply()
+                      status = idle()
+                  }
+              }
+
+              val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                  if (uri == null) return@rememberLauncherForActivityResult
+                  scope.launch {
+                      try {
+                          ready = false
+                          val name = withContext(Dispatchers.IO) {
+                              var n = "model"
+                              ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                                  val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                  if (i >= 0 && c.moveToFirst()) n = c.getString(i)
+                              }
+                              val total = ctx.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+                              ctx.contentResolver.openInputStream(uri)!!.use { inp ->
+                                  modelFile.outputStream().use { out ->
+                                      val buf = ByteArray(1 shl 20)
+                                      var copied = 0L
+                                      var last = 0L
+                                      while (true) {
+                                          val r = inp.read(buf)
+                                          if (r < 0) break
+                                          out.write(buf, 0, r)
+                                          copied += r
+                                          if (copied - last > 50L * 1024 * 1024) {
+                                              last = copied
+                                              val pct = if (total > 0) " %" + (copied * 100 / total) else ""
+                                              status = "Model kopyalanıyor..." + pct
+                                          }
+                                      }
+                                  }
+                              }
+                              n
+                          }
+                          if (!name.endsWith(".litertlm", ignoreCase = true)) {
+                              modelFile.delete()
+                              status = "Desteklenmeyen dosya. LiteRT-LM .litertlm model dosyası seç."
+                              return@launch
+                          }
+                          prefs.edit().putString("name", name).apply()
+                          loadModel()
+                      } catch (e: Throwable) {
+                          status = "Kopyalama hatası: " + (e.message ?: e.toString())
+                      }
+                  }
+              }
+
+              val zimPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                  if (uri != null) scope.launch {
+                      status = "ZIM arşivi açılıyor; büyük dosyalarda biraz sürebilir..."
+                      try {
+                          val name = withContext(Dispatchers.IO) {
+                              var n = "Wikipedia.zim"
+                              ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                                  val ix = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                                  if (ix >= 0 && c.moveToFirst()) n = c.getString(ix) ?: n
+                              }
+                              ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                              ZimWiki.open(ctx, uri, n)
+                          }
+                          zimCount = ZimWiki.articleCount()
+                          status = name
+                      } catch (e: Throwable) {
+                          status = "ZIM yükleme hatası: ${e.message ?: e.toString()}"
+                      }
+                  }
+              }
+
+              LaunchedEffect(Unit) {
+                  withContext(Dispatchers.IO) { status = ZimWiki.restore(ctx); zimCount = ZimWiki.articleCount() }
+                  if (modelFile.exists()) loadModel()
+              }
+              LaunchedEffect(Unit) {
+                  while (true) {
+                      online = Wiki.online(ctx)
+                      delay(3000)
+                  }
+              }
+              LaunchedEffect(Unit) {
+                  if (!prefs.getBoolean("pack", false) && Wiki.online(ctx) && (!wifiOnly || Wiki.onWifi(ctx))) downloadPack()
+              }
+              LaunchedEffect(msgs.size, msgs.lastOrNull()?.text) {
+                  if (msgs.isNotEmpty()) listState.scrollToItem(msgs.size - 1)
+              }
+
+              fun resetChat() {
+                  msgs.clear()
+                  if (ready) scope.launch(Dispatchers.IO) { try { engine.newSession() } catch (_: Throwable) {} }
+              }
+
+              fun send() {
+                  val t = input.trim()
+                  if (t.isEmpty() || !ready || busy) return
+                  input = ""
+                  msgs.add(Msg(true, t))
+                  val reply = Msg(false, "")
+                  msgs.add(reply)
+                  busy = true
+                  val main = android.os.Handler(android.os.Looper.getMainLooper())
+                  scope.launch(Dispatchers.IO) {
+                      var wikiText = ""
+                      var foundImage: File? = null
+                      var foundTitle = ""
+                      try {
+                          val zimResult = ZimWiki.retrieve(t)
+                          wikiText = zimResult.first
+                          if (zimResult.second != null) {
+                              val (bytes, title) = zimResult.second!!
+                              val img = File(ctx.cacheDir, "zim_article_image.jpg")
+                              img.writeBytes(bytes)
+                              foundImage = img
+                              foundTitle = title
+                          }
+                          if (wikiText.isEmpty() && t.length > 2 && Wiki.online(ctx)) {
+                              status = "Wikipedia makaleleri ve görselleri aranıyor..."
+                              for (ti in Wiki.search(t, 3)) {
+                                  try {
+                                      Wiki.fetch(ctx, ti)
+                                      val candidate = Wiki.imageFor(ctx, ti)
+                                      if (foundImage == null && candidate != null) {
+                                          foundImage = candidate
+                                          foundTitle = ti
+                                      }
+                                  } catch (_: Throwable) {}
+                              }
+                              wikiCount = Wiki.count(ctx)
+                          }
+                          if (wikiText.isEmpty()) wikiText = Wiki.retrieve(ctx, t)
+                          if (foundImage == null) {
+                              val cached = Wiki.findCachedImage(ctx, t)
+                              if (cached != null) {
+                                  foundImage = cached.first
+                                  foundTitle = cached.second
+                              }
+                          }
+                      } catch (_: Throwable) {}
+                      withContext(Dispatchers.Main) {
+                          reply.imagePath = foundImage?.absolutePath
+                          reply.sourceTitle = foundTitle
+                          status = idle()
+                      }
+                      val q = if (wikiText.isNotEmpty())
+                          "Aşağıdaki çevrimdışı Wikipedia alıntılarını kullan. Cevabında dayandığın makale başlıklarını Kaynaklar bölümünde yaz. Bilgi yetmiyorsa bilmediğini söyle.\n\nBilgi:\n" + wikiText + "\n\nSoru: " + t
+                      else if (!Wiki.online(ctx)) "Yerel Wikipedia arşivimde bu soruya uygun kayıt bulamadım. Bunu açıkça belirt; bilgi uydurma. Soru: " + t else t
+                      engine.ask(
+                          q,
+                          onPartial = { part -> main.post { reply.text += part } },
+                          onDone = { main.post { busy = false } },
+                          onError = { e -> main.post { reply.text = e; busy = false } }
+                      )
+                  }
+              }
+
+              val bg = Brush.verticalGradient(listOf(Color(0xFF0B1020), Color(0xFF151C3A)))
+              val userBrush = Brush.horizontalGradient(listOf(Color(0xFF4F46E5), Color(0xFF7C4DFF)))
+
+              Column(
+                  Modifier.fillMaxSize().background(bg)
+                      .statusBarsPadding().navigationBarsPadding().imePadding().padding(12.dp)
+              ) {
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      Logo(36.dp, busy)
+                      Spacer(Modifier.width(10.dp))
+                      Column(Modifier.weight(1f)) {
+                          Text(
+                              "OFFLINE AI",
+                              fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White
+                          )
+                          Row(verticalAlignment = Alignment.CenterVertically) {
+                              Box(
+                                  Modifier.size(8.dp).clip(CircleShape)
+                                      .background(if (online) Color(0xFF4CAF50) else Color(0xFFFFA726))
+                              )
+                              Spacer(Modifier.width(6.dp))
+                              Text(
+                                  (if (online) "Çevrimiçi" else "Çevrimdışı") + " · ZIM: " + zimCount + " · Önbellek: " + wikiCount,
+                                  fontSize = 12.sp, color = Color(0xFFB0B8D0)
+                              )
+                          }
+                      }
+                      Box {
+                          TextButton(onClick = { menu = true }) { Text("⋮", fontSize = 24.sp, color = Color.White) }
+                          DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                              DropdownMenuItem(text = { Text("Wikipedia ZIM arşivi seç (.zim)") }, onClick = {
+                                  menu = false
+                                  zimPicker.launch(arrayOf("application/octet-stream", "application/x-openzim", "*/*"))
+                              })
+                              DropdownMenuItem(text = { Text("ZIM bağlantısını kaldır") }, onClick = {
+                                  menu = false
+                                  ZimWiki.close()
+                                  prefs.edit().remove("zim_uri").remove("zim_name").apply()
+                                  zimCount = 0
+                                  status = "ZIM arşivi kaldırıldı."
+                              })
+                              DropdownMenuItem(text = { Text("Model dosyası (.litertlm) seç") }, onClick = {
+                                  menu = false
+                                  picker.launch(arrayOf("application/octet-stream", "*/*"))
+                              })
+                              DropdownMenuItem(text = { Text("4 GB RAM modeli (Gemma 3 1B)") }, onClick = {
+                                  menu = false
+                                  status = "Model sayfası açılıyor. gemma3-1b-it-int4.litertlm dosyasını indir (yaklaşık 584 MB)."
+                                  try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://huggingface.co/litert-community/Gemma3-1B-IT/tree/main"))) } catch (_: Throwable) { status = "Model sayfası açılamadı." }
+                              })
+                              DropdownMenuItem(text = { Text("Model / sistem dosyası nasıl yüklenir?") }, onClick = {
+                                  menu = false
+                                  status = "1) Model sayfasında Gemma lisansını kabul et ve gemma3-1b-it-int4.litertlm dosyasını indir. 2) OFFLINE AI > ⋮ > Model dosyası (.litertlm) seç. 3) İndirilenler klasöründen dosyayı seç. Kopyalama bitince model otomatik yüklenir."
+                              })
+                              DropdownMenuItem(text = { Text("Wi-Fi ile indirme: " + if (wifiOnly) "Açık" else "Kapalı") }, onClick = {
+                                  menu = false
+                                  wifiOnly = !wifiOnly
+                                  prefs.edit().putBoolean("wifi_only", wifiOnly).apply()
+                                  status = if (wifiOnly) "Wi-Fi ile indirme açıldı." else "Wi-Fi sınırı kapatıldı; mobil veri de kullanılabilir."
+                              })
+                              DropdownMenuItem(text = { Text("Depolama bilgisi") }, onClick = {
+                                  menu = false
+                                  val modelMb = if (modelFile.exists()) modelFile.length() / (1024 * 1024) else 0L
+                                  val wikiMb = (Wiki.dir(ctx).listFiles()?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
+                                  val imageDir = File(ctx.filesDir, "wiki_images")
+                                  val imageMb = (imageDir.listFiles()?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
+                                  status = "Model: ${modelMb} MB · Wiki metinleri: ${wikiMb} MB · Wiki görselleri: ${imageMb} MB · Toplam: ${modelMb + wikiMb + imageMb} MB"
+                              })
+                              DropdownMenuItem(text = { Text("Konu paketini indir") }, onClick = {
+                                  menu = false
+                                  downloadPack()
+                              })
+                              DropdownMenuItem(text = { Text("Wikipedia'yı şimdi güncelle") }, onClick = {
+                                  menu = false
+                                  scope.launch(Dispatchers.IO) {
+                                      status = "Wikipedia son değişiklikleri kontrol ediliyor..."
+                                      try {
+                                          val updated = Wiki.syncRecentChanges(ctx, 40)
+                                          withContext(Dispatchers.Main) {
+                                              wikiCount = Wiki.count(ctx)
+                                              status = "Güncelleme tamamlandı. İndirilen/değişen makale: $updated"
+                                          }
+                                      } catch (e: Throwable) {
+                                          withContext(Dispatchers.Main) {
+                                              status = "Wikipedia güncellemesi başarısız: " + (e.message ?: "Bağlantı hatası")
+                                          }
+                                      }
+                                  }
+                              })
+                              DropdownMenuItem(text = { Text("Wikipedia çevrimdışı arşivi hakkında") }, onClick = {
+                                  menu = false
+                                  status = "ZIM arşivi uygulama içinden açılır ve çevrimdışı aranır. İnternet varken WorkManager ayrıca Wikipedia'daki son değişiklikleri makale/görsel önbelleğine indirir; Android pil tasarrufu bu işlemi geciktirebilir. Bu arka plan güncellemesi seçtiğin ZIM dosyasını değiştirmez."
+                              })
+                              DropdownMenuItem(text = { Text("Wiki arşiv durumu") }, onClick = {
+                                  menu = false
+                                  val imageDir = File(ctx.filesDir, "wiki_images")
+                                  val imageCount = imageDir.listFiles()?.count { it.isFile } ?: 0
+                                  status = "ZIM makaleleri: ${ZimWiki.articleCount()} · Önbellek makaleleri: $wikiCount · Görseller: $imageCount. ZIM arşivi cihazdan okunur; çevrimdışı tam metin araması için arşivde arama indeksi bulunmalıdır."
+                              })
+                              DropdownMenuItem(text = { Text("Yeni sohbet") }, onClick = {
+                                  menu = false
+                                  resetChat()
+                              })
+                          }
+                      }
+                  }
+                  Text(status, fontSize = 12.sp, color = Color(0xFF8E97B5), modifier = Modifier.padding(start = 46.dp))
+                  Spacer(Modifier.height(8.dp))
+
+                  Box(Modifier.weight(1f).fillMaxWidth()) {
+                      if (msgs.isEmpty()) {
+                          Column(
+                              Modifier.align(Alignment.Center),
+                              horizontalAlignment = Alignment.CenterHorizontally
+                          ) {
+                              Logo(110.dp, false)
+                              Spacer(Modifier.height(16.dp))
+                              Text(
+                                  "Yerel modelini yükle, Wikipedia makalelerini ve görsellerini biriktirerek çevrimdışı sor.",
+                                  fontSize = 18.sp, color = Color(0xFFD0D6F0)
+                              )
+                          }
+                      } else {
+                          LazyColumn(
+                              Modifier.fillMaxSize(),
+                              state = listState,
+                              verticalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {
+                              items(msgs) { m ->
+                                  Row(
+                                      Modifier.fillMaxWidth(),
+                                      horizontalArrangement = if (m.user) Arrangement.End else Arrangement.Start
+                                  ) {
+                                      val shape = if (m.user) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)
+                                      else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
+                                      Box(
+                                          Modifier.widthIn(max = 300.dp).clip(shape)
+                                              .then(
+                                                  if (m.user) Modifier.background(userBrush)
+                                                  else Modifier.background(Color(0x26FFFFFF))
+                                              )
+                                              .padding(horizontal = 14.dp, vertical = 10.dp)
+                                      ) {
+                                          Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                              Text(if (m.text.isEmpty()) "..." else m.text, color = Color.White, fontSize = 15.sp)
+                                              if (!m.user && m.imagePath != null) {
+                                                  AsyncImage(
+                                                      model = File(m.imagePath!!),
+                                                      contentDescription = "Wikipedia makale görseli: ${m.sourceTitle}",
+                                                      modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp).clip(RoundedCornerShape(12.dp)),
+                                                      contentScale = ContentScale.Fit
+                                                  )
+                                                  Text("Görsel / makale: ${m.sourceTitle} · Wikipedia", color = Color(0xFF9EDBFF), fontSize = 11.sp)
+                                              }
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                  }
+
+                  Spacer(Modifier.height(8.dp))
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                      OutlinedTextField(
+                          value = input,
+                          onValueChange = { input = it },
+                          modifier = Modifier.weight(1f),
+                          shape = RoundedCornerShape(24.dp),
+                          placeholder = { Text("Bir şey yaz...") },
+                          maxLines = 4
+                      )
+                      Spacer(Modifier.width(8.dp))
+                      Button(
+                          onClick = { send() },
+                          enabled = ready && !busy,
+                          shape = CircleShape,
+                          contentPadding = PaddingValues(0.dp),
+                          modifier = Modifier.size(52.dp)
+                      ) { Text("➤", fontSize = 20.sp) }
+                  }
+              }
+          }
+          EOF
+
+      - name: APK derle
+        working-directory: offlineai
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OFFLINE-AI-APK
+          path: offlineai/app/build/outputs/apk/debug/app-debug.apk
